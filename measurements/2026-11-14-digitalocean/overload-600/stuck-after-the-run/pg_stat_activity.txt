@@ -1,0 +1,57 @@
+  pid   |  client_addr  |        state        | wait_event | in_transaction  |     idle_for     |                                                        last_query                                                        
+--------+---------------+---------------------+------------+-----------------+------------------+--------------------------------------------------------------------------------------------------------------------------
+ 109445 | 10.115.16.67  | idle in transaction | ClientRead | 00:03:47.83063  | 00:03:47.825535  | SELECT EXISTS (SELECT *                                                                                                 +
+        |               |                     |            |                 |                  | FROM city_shares                                                                                                        +
+        |               |                     |            |                 |                  | WHERE city_shares.city_id = 56 AND city_shares.user_id = 469) AS anon_1
+ 109463 | 10.115.16.67  | idle in transaction | ClientRead | 00:03:47.829139 | 00:03:47.824311  | SELECT simulation_jobs.id AS simulation_jobs_id, simulation_jobs.city_id AS simulation_jobs_city_id, simulation_jobs.typ
+ 109296 | 10.115.16.67  | idle in transaction | ClientRead | 00:03:47.827949 | 00:03:47.80933   | SELECT simulation_jobs.id AS simulation_jobs_id, simulation_jobs.city_id AS simulation_jobs_city_id, simulation_jobs.typ
+ 109293 | 10.115.16.67  | idle in transaction | ClientRead | 00:03:47.825505 | 00:03:47.81773   | SELECT simulation_jobs.id AS simulation_jobs_id, simulation_jobs.city_id AS simulation_jobs_city_id, simulation_jobs.typ
+ 109472 | 10.115.16.67  | idle in transaction | ClientRead | 00:03:47.825386 | 00:03:47.813844  | SELECT EXISTS (SELECT *                                                                                                 +
+        |               |                     |            |                 |                  | FROM city_shares                                                                                                        +
+        |               |                     |            |                 |                  | WHERE city_shares.city_id = 56 AND city_shares.user_id = 456) AS anon_1
+ 109289 | 10.115.16.67  | idle in transaction | ClientRead | 00:03:47.803976 | 00:03:47.794219  | SELECT simulation_jobs.id AS simulation_jobs_id, simulation_jobs.city_id AS simulation_jobs_city_id, simulation_jobs.typ
+ 109386 | 10.115.16.67  | idle in transaction | ClientRead | 00:03:47.793466 | 00:03:47.784855  | SELECT simulation_jobs.id AS simulation_jobs_id, simulation_jobs.city_id AS simulation_jobs_city_id, simulation_jobs.typ
+ 109268 | 10.115.16.67  | idle in transaction | ClientRead | 00:03:47.784722 | 00:03:47.780203  | SELECT simulation_jobs.id AS simulation_jobs_id, simulation_jobs.city_id AS simulation_jobs_city_id, simulation_jobs.typ
+ 109387 | 10.115.16.67  | idle in transaction | ClientRead | 00:03:47.772989 | 00:03:47.767402  | SELECT simulation_jobs.id AS simulation_jobs_id, simulation_jobs.city_id AS simulation_jobs_city_id, simulation_jobs.typ
+ 109388 | 10.115.16.67  | idle in transaction | ClientRead | 00:03:47.772296 | 00:03:47.768331  | SELECT simulation_jobs.id AS simulation_jobs_id, simulation_jobs.city_id AS simulation_jobs_city_id, simulation_jobs.typ
+ 109321 | 10.115.16.67  | idle in transaction | ClientRead | 00:03:47.764436 | 00:03:47.755935  | SELECT simulation_jobs.id AS simulation_jobs_id, simulation_jobs.city_id AS simulation_jobs_city_id, simulation_jobs.typ
+ 109311 | 10.115.16.67  | idle in transaction | ClientRead | 00:03:47.754469 | 00:03:47.744626  | SELECT simulation_jobs.id AS simulation_jobs_id, simulation_jobs.city_id AS simulation_jobs_city_id, simulation_jobs.typ
+ 109444 | 10.115.16.67  | idle in transaction | ClientRead | 00:03:47.752885 | 00:03:47.74552   | SELECT simulation_jobs.id AS simulation_jobs_id, simulation_jobs.city_id AS simulation_jobs_city_id, simulation_jobs.typ
+ 108964 | 10.115.3.122  | idle in transaction | ClientRead | 00:03:42.775186 | 00:03:42.769825  | SELECT EXISTS (SELECT *                                                                                                 +
+        |               |                     |            |                 |                  | FROM city_shares                                                                                                        +
+        |               |                     |            |                 |                  | WHERE city_shares.city_id = 56 AND city_shares.user_id = 456) AS anon_1
+ 108971 | 10.115.3.122  | idle in transaction | ClientRead | 00:03:42.76742  | 00:03:42.76209   | SELECT simulation_jobs.id AS simulation_jobs_id, simulation_jobs.city_id AS simulation_jobs_city_id, simulation_jobs.typ
+ 108970 | 10.115.3.122  | idle in transaction | ClientRead | 00:03:42.74672  | 00:03:42.741106  | SELECT simulation_jobs.id AS simulation_jobs_id, simulation_jobs.city_id AS simulation_jobs_city_id, simulation_jobs.typ
+ 108800 | 10.115.3.122  | idle in transaction | ClientRead | 00:03:42.460555 | 00:03:42.454272  | SELECT simulation_jobs.id AS simulation_jobs_id, simulation_jobs.city_id AS simulation_jobs_city_id, simulation_jobs.typ
+ 108963 | 10.115.3.122  | idle in transaction | ClientRead | 00:03:42.447097 | 00:03:42.441576  | SELECT simulation_jobs.id AS simulation_jobs_id, simulation_jobs.city_id AS simulation_jobs_city_id, simulation_jobs.typ
+ 108754 | 10.115.3.122  | idle in transaction | ClientRead | 00:03:42.435495 | 00:03:42.431552  | SELECT simulation_jobs.id AS simulation_jobs_id, simulation_jobs.city_id AS simulation_jobs_city_id, simulation_jobs.typ
+ 108965 | 10.115.3.122  | idle in transaction | ClientRead | 00:03:42.280115 | 00:03:42.276363  | SELECT EXISTS (SELECT *                                                                                                 +
+        |               |                     |            |                 |                  | FROM city_shares                                                                                                        +
+        |               |                     |            |                 |                  | WHERE city_shares.city_id = 56 AND city_shares.user_id = 461) AS anon_1
+ 108843 | 10.115.3.122  | idle in transaction | ClientRead | 00:03:42.276062 | 00:03:42.274067  | SELECT simulation_jobs.id AS simulation_jobs_id, simulation_jobs.city_id AS simulation_jobs_city_id, simulation_jobs.typ
+ 108869 | 10.115.3.122  | idle in transaction | ClientRead | 00:03:42.270051 | 00:03:42.266553  | SELECT EXISTS (SELECT *                                                                                                 +
+        |               |                     |            |                 |                  | FROM city_shares                                                                                                        +
+        |               |                     |            |                 |                  | WHERE city_shares.city_id = 56 AND city_shares.user_id = 462) AS anon_1
+ 108442 | 10.115.3.122  | idle in transaction | ClientRead | 00:03:42.268585 | 00:03:42.26529   | SELECT simulation_jobs.id AS simulation_jobs_id, simulation_jobs.city_id AS simulation_jobs_city_id, simulation_jobs.typ
+ 108756 | 10.115.3.122  | idle in transaction | ClientRead | 00:03:42.266833 | 00:03:42.263045  | SELECT EXISTS (SELECT *                                                                                                 +
+        |               |                     |            |                 |                  | FROM city_shares                                                                                                        +
+        |               |                     |            |                 |                  | WHERE city_shares.city_id = 56 AND city_shares.user_id = 468) AS anon_1
+ 108736 | 10.115.3.122  | idle in transaction | ClientRead | 00:03:41.694806 | 00:03:41.691563  | SELECT EXISTS (SELECT *                                                                                                 +
+        |               |                     |            |                 |                  | FROM city_shares                                                                                                        +
+        |               |                     |            |                 |                  | WHERE city_shares.city_id = 56 AND city_shares.user_id = 464) AS anon_1
+ 108973 | 10.115.3.122  | idle in transaction | ClientRead | 00:03:41.68035  | 00:03:41.67081   | SELECT EXISTS (SELECT *                                                                                                 +
+        |               |                     |            |                 |                  | FROM city_shares                                                                                                        +
+        |               |                     |            |                 |                  | WHERE city_shares.city_id = 56 AND city_shares.user_id = 466) AS anon_1
+ 108825 | 10.115.3.122  | idle in transaction | ClientRead | 00:03:12.224606 | 00:03:12.222595  | SELECT simulation_jobs.id AS simulation_jobs_id, simulation_jobs.city_id AS simulation_jobs_city_id, simulation_jobs.typ
+ 108846 | 10.115.3.122  | idle in transaction | ClientRead | 00:03:12.179639 | 00:03:12.175968  | SELECT EXISTS (SELECT *                                                                                                 +
+        |               |                     |            |                 |                  | FROM city_shares                                                                                                        +
+        |               |                     |            |                 |                  | WHERE city_shares.city_id = 56 AND city_shares.user_id = 471) AS anon_1
+ 109473 | 10.115.16.67  | idle in transaction | ClientRead | 00:02:47.560468 | 00:02:47.550629  | SELECT simulation_jobs.id AS simulation_jobs_id, simulation_jobs.city_id AS simulation_jobs_city_id, simulation_jobs.typ
+ 109385 | 10.115.16.67  | idle in transaction | ClientRead | 00:02:47.421596 | 00:02:47.417562  | SELECT EXISTS (SELECT *                                                                                                 +
+        |               |                     |            |                 |                  | FROM city_shares                                                                                                        +
+        |               |                     |            |                 |                  | WHERE city_shares.city_id = 56 AND city_shares.user_id = 461) AS anon_1
+ 110990 |               | active              |            | 00:00:00        | -00:00:00.000001 | select pid, client_addr, state, wait_event, now()-xact_start as in_transaction, now()-state_change as idle_for, left(que
+  94889 | 10.115.16.102 | idle                | ClientRead |                 | 00:00:05.230961  | ROLLBACK
+  95580 | 10.115.0.181  | idle                | ClientRead |                 | 00:00:12.169054  | SELECT count(*) FROM simulation_jobs WHERE status IN ('queued', 'started')
+(33 rows)
+

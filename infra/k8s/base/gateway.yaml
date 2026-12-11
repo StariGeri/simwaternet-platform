@@ -1,0 +1,88 @@
+# API gateway: the only entry point. Verifies tokens and routes to the services.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  labels:
+    tier: serving
+spec:
+  selector:
+    matchLabels:
+      app: gateway
+  template:
+    metadata:
+      labels:
+        app: gateway
+        tier: serving
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gateway
+          image: simiem/gateway
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: AUTH_URL
+              value: http://auth:8080
+            - name: CITY_URL
+              value: http://city:8080
+            - name: SIM_URL
+              value: http://simulation:8000
+            - name: JWT_PUBLIC_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: jwt-keys
+                  key: JWT_PUBLIC_KEY
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          # A pod that is being removed keeps receiving requests for a moment,
+          # until every proxy has dropped it. It waits that out before stopping.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          # A busy copy answers its health check late. Late must not mean dead:
+          # with the default limit of one second, load tests had busy copies
+          # restarted, which leaves fewer copies for the same load. A copy that
+          # is slow for 15 seconds stops receiving requests; only one that does
+          # not answer for two minutes is restarted.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            timeoutSeconds: 15
+            failureThreshold: 6
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+spec:
+  selector:
+    app: gateway
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

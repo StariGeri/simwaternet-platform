@@ -1,0 +1,154 @@
+# Host ports can be moved with FRONTEND_PORT, GATEWAY_PORT, POSTGRES_PORT,
+# TIMESCALE_PORT and REDIS_PORT, so a second stack (the integration tests) can
+# run next to this one.
+
+x-go-healthcheck: &go-healthcheck
+  test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+  interval: 2s
+  timeout: 3s
+  retries: 30
+
+x-db-healthcheck: &db-healthcheck
+  interval: 2s
+  timeout: 3s
+  retries: 30
+
+services:
+  gateway:
+    build: ./services/gateway
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    environment:
+      - AUTH_URL=http://auth:8080
+      - CITY_URL=http://city:8080
+      - SIM_URL=http://simulation:8000
+      - JWT_PUBLIC_KEY=${JWT_PUBLIC_KEY}
+    depends_on: [auth, city, simulation]
+    healthcheck: *go-healthcheck
+
+  auth:
+    build: ./services/auth
+    environment:
+      - DATABASE_URL=postgresql://postgres:password@postgres:5432/simiem?sslmode=disable
+      - PORT=8080
+      - JWT_PRIVATE_KEY=${JWT_PRIVATE_KEY}
+      - JWT_PUBLIC_KEY=${JWT_PUBLIC_KEY}
+      # The administrator the service creates on start. These defaults are for
+      # development only; a real deployment takes them from a secret.
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-admin@simiem.local}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin123}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck: *go-healthcheck
+
+  city:
+    build: ./services/city
+    environment:
+      - DATABASE_URL=postgresql://postgres:password@postgres:5432/simiem
+      - REDIS_URL=redis://redis:6379
+      - SIM_URL=http://simulation:8000
+      - PORT=8080
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck: *go-healthcheck
+
+  simulation:
+    build: ./services/simulation
+    environment:
+      - DATABASE_URL=postgresql://postgres:password@postgres:5432/simiem
+      - TIMESCALE_URL=postgresql://postgres:password@timescaledb:5432/timeseries
+      - REDIS_URL=redis://redis:6379
+    depends_on: &simulation-depends-on
+      redis: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  simulation-worker:
+    build: ./services/simulation
+    # the worker is not process 1, so a stop signal that arrives while it is
+    # still starting ends it (see shareProcessNamespace in the Kubernetes manifest)
+    init: true
+    # The intervals decide how fast a job is run again after its worker was
+    # lost, about two minutes (explained in infra/k8s/base/simulation-worker.yaml)
+    command: >-
+      rq worker simulation generation --url redis://redis:6379
+      --worker-class worker.maintenance.SimulationWorker
+      --job-monitoring-interval 15 --maintenance-interval 30 --worker-ttl 60
+    environment:
+      - DATABASE_URL=postgresql://postgres:password@postgres:5432/simiem
+      - TIMESCALE_URL=postgresql://postgres:password@timescaledb:5432/timeseries
+      - REDIS_URL=redis://redis:6379
+    depends_on: *simulation-depends-on
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    environment:
+      # The Next.js server calls the API itself, so this is the in-network address
+      - API_URL=http://gateway:8080/api
+    depends_on:
+      gateway: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/login"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Applies the schema changes in infra/migrations, then exits. Everything
+  # that uses a database waits for it, so a new and an old data volume both
+  # end up on the current schema before the services start.
+  migrate:
+    build: ./infra/migrations
+    environment:
+      - DATABASE_URL=postgresql://postgres:password@postgres:5432/simiem?sslmode=disable
+      - TIMESCALE_URL=postgresql://postgres:password@timescaledb:5432/timeseries?sslmode=disable
+    depends_on:
+      postgres: { condition: service_healthy }
+      timescaledb: { condition: service_healthy }
+
+  postgres:
+    image: postgres:16
+    environment:
+      - POSTGRES_DB=simiem
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=password
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      # -h localhost: during first-start initialisation the server only listens
+      # on the unix socket, and it must not count as ready until that is over.
+      test: ["CMD-SHELL", "pg_isready -h localhost -U postgres -d simiem"]
+      <<: *db-healthcheck
+
+  timescaledb:
+    image: timescale/timescaledb:latest-pg17
+    environment:
+      - POSTGRES_DB=timeseries
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=password
+    ports:
+      - "${TIMESCALE_PORT:-5433}:5432"
+    volumes:
+      - timescale_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U postgres -d timeseries"]
+      <<: *db-healthcheck
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      <<: *db-healthcheck
+
+volumes:
+  postgres_data:
+  timescale_data:

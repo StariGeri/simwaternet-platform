@@ -1,0 +1,255 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: Go - ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [gateway, auth, city]
+    defaults:
+      run:
+        working-directory: services/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: services/${{ matrix.service }}/go.mod
+          cache-dependency-path: services/${{ matrix.service }}/go.sum
+      - name: Format
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "These files need gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+      - name: Vet
+        run: go vet ./...
+      - name: Unit tests
+        run: go test ./...
+
+  simulation:
+    name: Python - simulation
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/simulation
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          # the version of the service's image
+          python-version: "3.11"
+      # The parts that need neither a database nor the scientific libraries.
+      # Everything else of this service is covered by the integration tests.
+      - name: Unit tests
+        run: |
+          python -m pip install --quiet --disable-pip-version-check pytest
+          python -m pytest tests
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm lint
+      - name: Type check
+        run: pnpm exec tsc --noEmit
+      - name: Build
+        run: pnpm build
+
+  integration:
+    name: Integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tests/integration/requirements.txt
+      - name: Build the stack and run the tests
+        run: tests/integration/run.sh
+      - name: Keep the service logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stack-logs
+          path: tests/integration/stack-logs.txt
+          if-no-files-found: ignore
+
+  e2e:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/e2e/package-lock.json
+      - name: Build the stack with the frontend image and run the tests
+        run: tests/e2e/run.sh
+      - name: Keep traces and service logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failure
+          path: |
+            tests/e2e/test-results/
+            tests/e2e/stack-logs.txt
+          if-no-files-found: ignore
+
+  terraform:
+    name: Terraform
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - name: Format
+        run: terraform fmt -check -recursive -diff infra/terraform
+      - name: Validate
+        run: |
+          for root in local digitalocean; do
+            terraform -chdir=infra/terraform/$root init -backend=false -input=false > /dev/null
+            terraform -chdir=infra/terraform/$root validate
+          done
+
+  kubernetes:
+    name: Kubernetes deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tests/integration/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/e2e/package-lock.json
+      # The system's images exist twice (built, then loaded into the
+      # cluster), and the databases grow during the scaling test. Without
+      # this the disk filled up mid-test ("no space left on device"), Redis
+      # refused writes and a worker abandoned its simulation. These
+      # toolchains come with the runner and are not used here.
+      - name: Make room on the disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          df -h / | tail -1
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      # A throwaway cluster on the runner. Unlike some local clusters, kind
+      # enforces NetworkPolicy, so the isolation check is meaningful here.
+      - name: Create a cluster
+        run: make kind
+      - name: Install the add-ons, the namespace and the secrets
+        run: make infra-local
+      # The cloud overlay cannot be deployed here, but a real API server can
+      # still check that every object in it is valid. Done before the local
+      # overlay takes the same names.
+      - name: Check the cloud overlay against the cluster's API
+        run: kubectl kustomize infra/k8s/overlays/digitalocean | kubectl apply --dry-run=server -f - > /dev/null
+      - name: Build the images and deploy them
+        run: make release-local
+      - name: Verify isolation, the public entry, the API, the browser journey, autoscaling, resilience and cleanup
+        run: infra/k8s/verify.sh
+      # the second run finds everything in place and must only confirm it
+      - name: Create the demo accounts with their cities and simulations, twice
+        run: make demo-local && make demo-local
+      - name: Keep the traces of failed browser tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kubernetes-e2e-failure
+          path: tests/e2e/test-results/
+          if-no-files-found: ignore
+      - name: Describe the cluster after a failure
+        if: failure() || cancelled()
+        run: |
+          df -h / | tail -1
+          kubectl -n simiem get pods -o wide || true
+          kubectl -n simiem get events --sort-by=.lastTimestamp | tail -40 || true
+          for workload in job/migrate deployment/gateway deployment/auth deployment/city deployment/simulation deployment/simulation-worker deployment/frontend; do
+            echo "::group::logs $workload"
+            kubectl -n simiem logs "$workload" --all-containers --tail 80 || true
+            echo "::endgroup::"
+          done
+
+  # The monitoring has a cluster of its own. A runner has two cores: next to
+  # the control plane, the system, a browser and a running simulation, the
+  # monitoring was the last straw, and the browser journey of the job above
+  # timed out. Here the system only has to run, not to be tested.
+  monitoring:
+    name: Monitoring
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tests/integration/requirements.txt
+      # The cluster holds the images of the system, of the add-ons and of the
+      # monitoring, and the system's own exist twice (built, then loaded into
+      # the cluster). That is more than a runner has free: the databases'
+      # images no longer fitted ("no space left on device"). These toolchains
+      # come with the runner and are not used here.
+      - name: Make room on the disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          df -h / | tail -1
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - name: Create a cluster
+        run: make kind
+      - name: Build the images and deploy them, with the monitoring
+        run: make infra-local release-local MONITORING=true
+      # The public entry first: it sends the requests the dashboard's first row counts.
+      - name: Verify the public entry and the monitoring
+        run: |
+          infra/k8s/verify.sh entry
+          infra/k8s/verify.sh monitoring
+      - name: Describe the cluster after a failure
+        if: failure() || cancelled()
+        run: |
+          kubectl get pods -A -o wide || true
+          kubectl -n monitoring get events --sort-by=.lastTimestamp | tail -40 || true
+          kubectl -n simiem get events --sort-by=.lastTimestamp | tail -20 || true

@@ -1,0 +1,91 @@
+# The public entry. Envoy Gateway turns this into running proxies and, in a
+# cloud, a load balancer with a public address.
+#
+#   https://<app host>  ->  frontend
+#   https://<api host>  ->  gateway   (API clients; the frontend itself calls
+#                                      the API inside the cluster)
+#   http://anything     ->  redirected to https
+#
+# The annotation asks cert-manager for a certificate covering the hosts of the
+# HTTPS listeners, stored in the secret they reference, and renewed in time.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: public
+  annotations:
+    cert-manager.io/issuer: PLACEHOLDER-set-by-the-overlay
+spec:
+  gatewayClassName: envoy
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: https-app
+      protocol: HTTPS
+      port: 443
+      hostname: app.placeholder.invalid
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: public-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: https-api
+      protocol: HTTPS
+      port: 443
+      hostname: api.placeholder.invalid
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: public-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: frontend
+spec:
+  parentRefs:
+    - name: public
+      sectionName: https-app
+  rules:
+    - backendRefs:
+        - name: frontend
+          port: 3000
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: api
+spec:
+  parentRefs:
+    - name: public
+      sectionName: https-api
+  rules:
+    - backendRefs:
+        - name: gateway
+          port: 8080
+---
+# Plain HTTP only exists to send visitors to HTTPS. The certificate issuer's
+# domain check also arrives over HTTP; its route is more specific than this
+# one, so it is answered instead of redirected.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: redirect-to-https
+spec:
+  parentRefs:
+    - name: public
+      sectionName: http
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301

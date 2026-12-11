@@ -1,0 +1,8 @@
+context: do-fra1-simiem
+commit: 540bfa6
+NODE             CPU     MEMORY      VERSION
+default-3aw27c   1900m   3074892Ki   v1.36.5
+default-3aw2k4   1900m   3074888Ki   v1.36.5
+default-3aw2kh   1900m   3074892Ki   v1.36.5
+default-3awgc6   1900m   3074900Ki   v1.36.5
+default-3aww0e   1900m   3074892Ki   v1.36.5

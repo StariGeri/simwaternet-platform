@@ -1,0 +1,96 @@
+# PostgreSQL: users, cities, the stored water networks and the job records.
+#
+# A StatefulSet: the pod keeps its name and its volume across restarts.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16
+          # Every copy of a service keeps its own pool of connections, so the
+          # connections in use grow with the number of copies. At the largest
+          # size the autoscalers allow: auth 4 x 10, city 4 x 10, the
+          # simulation API 4 x 15, the workers 8 x about 3, the worker
+          # autoscaler 2. That is about 170, above the server's default of 100.
+          args: ["-c", "max_connections=200"]
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: simiem
+            - name: POSTGRES_USER
+              value: postgres
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: POSTGRES_PASSWORD
+            # A subdirectory, because the root of a freshly formatted block
+            # volume holds lost+found and the server refuses a non-empty directory.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          # -h 127.0.0.1: during first-start initialisation the server only
+          # listens on its socket, and it is not ready until that is over.
+          #
+          # The time limits are generous on purpose. A probe that is not
+          # answered in time counts as failed, the default limit is one
+          # second, and a database under heavy load takes longer than that to
+          # accept a connection. With the default, a load test had this
+          # container restarted for being slow, which turned slow answers
+          # into failed ones. Only a server that does not answer for two
+          # minutes is restarted.
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "simiem"]
+            periodSeconds: 5
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "simiem"]
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 15
+            failureThreshold: 6
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        # no storageClassName: the cluster's default (block storage in the cloud)
+        resources:
+          requests:
+            storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  clusterIP: None
+  selector:
+    app: postgres
+  ports:
+    - name: postgres
+      port: 5432

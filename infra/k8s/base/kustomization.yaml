@@ -1,0 +1,27 @@
+# Everything that is the same in every environment. An overlay
+# (../overlays/<name>) adds what differs: image registry and tag, replica
+# counts, how the system is reached from outside.
+#
+# The namespace itself and the secrets in it are created by Terraform
+# (infra/terraform/modules/platform), before anything here is applied.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: simiem
+
+resources:
+  - postgres.yaml
+  - timescaledb.yaml
+  - redis.yaml
+  - migrate.yaml
+  - auth.yaml
+  - city.yaml
+  - simulation.yaml
+  - simulation-worker.yaml
+  - gateway.yaml
+  - frontend.yaml
+  - autoscaling.yaml
+  - network-policies.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: simiem

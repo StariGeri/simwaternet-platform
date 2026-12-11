@@ -1,0 +1,177 @@
+# How the system grows and shrinks with its load. Two different signals:
+#
+# 1. The request-serving services scale on CPU. They are stateless, so a copy
+#    more or less changes nothing but capacity. When the pods of a service use
+#    more than 70% of the CPU they reserved, on average, a copy is added.
+#    Load must stay low for two minutes before copies are removed again, so a
+#    short dip does not cause flapping.
+#
+# 2. The workers scale on the number of unfinished jobs. CPU says nothing
+#    useful about them: a worker is either idle or uses one full core. What
+#    matters is how many jobs are waiting or being computed, and that number
+#    is in the job records. KEDA reads it and feeds it to the same Kubernetes
+#    autoscaler.
+#
+# A third level, adding machines when the pods no longer fit, belongs to the
+# cloud provider and is switched on for the node pool there.
+---
+# Every request passes through the gateway.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: gateway
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: gateway
+  minReplicas: 1
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120
+---
+# Logins hash passwords, which is deliberately CPU-heavy.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: auth
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: auth
+  minReplicas: 1
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120
+---
+# City lists and network details.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: city
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: city
+  minReplicas: 1
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120
+---
+# Job submission, status polling and result downloads.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: simulation
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: simulation
+  minReplicas: 1
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120
+---
+# Server-side rendering and the frontend's calls to the API.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: frontend
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: frontend
+  minReplicas: 1
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120
+---
+# One worker per unfinished job, between 1 and 8.
+#
+# Unfinished means waiting or being computed. Counting only the waiting jobs
+# (the length of the queue) looks natural and is wrong: a job leaves the queue
+# the moment a worker takes it, so the count falls while the work is still
+# going on, and workers are removed in the middle of a batch. On the cloud
+# cluster that removed a worker that had just started while jobs were still
+# waiting for one.
+#
+# The job records in PostgreSQL know both states, and they are what the API
+# shows the user, so the autoscaler and the user see the same thing.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: simulation-worker
+spec:
+  scaleTargetRef:
+    name: simulation-worker
+  minReplicaCount: 1
+  maxReplicaCount: 8
+  # The Kubernetes autoscaler asks for the number every 15 seconds (its own
+  # fixed rhythm), so that is how fast a burst is noticed.
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        # more jobs than workers: add workers at once
+        scaleUp:
+          stabilizationWindowSeconds: 0
+        # fewer jobs than workers: wait a minute before removing the spare
+        # ones, a second batch often follows the first
+        scaleDown:
+          stabilizationWindowSeconds: 60
+  triggers:
+    # The address is the full name, because KEDA runs in its own namespace.
+    # The password is the one the worker itself uses (its POSTGRES_PASSWORD).
+    - type: postgresql
+      metadata:
+        host: postgres.simiem.svc.cluster.local
+        port: "5432"
+        dbName: simiem
+        userName: postgres
+        passwordFromEnv: POSTGRES_PASSWORD
+        sslmode: disable
+        query: "SELECT count(*) FROM simulation_jobs WHERE status IN ('queued', 'started')"
+        targetQueryValue: "1"

@@ -1,0 +1,58 @@
+# A local cluster (OrbStack, kind, minikube) and the one CI creates: the base
+# as it is, sized for a small machine.
+#
+# Images are built on the machine and used straight from its image store.
+# The system is reached with port-forwards (see telepitesi-utmutato.md).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# also here: what the overlay adds on top of the base must land in the same namespace
+namespace: simiem
+
+resources:
+  - ../../base
+  - issuer.yaml
+
+components:
+  - ../../components/public-entry
+
+patches:
+  # The public entry, under names that only exist on this machine and with a
+  # certificate the cluster signs itself. Enough to exercise the same routing
+  # and certificate machinery as the cloud, without a real domain.
+  - target:
+      kind: Gateway
+      name: public
+    patch: |-
+      - op: replace
+        path: /metadata/annotations/cert-manager.io~1issuer
+        value: selfsigned
+      - op: replace
+        path: /spec/listeners/1/hostname
+        value: simiem.test
+      - op: replace
+        path: /spec/listeners/2/hostname
+        value: api.simiem.test
+  # The base reserves CPU for real load: half a core per worker, so that the
+  # number of workers is a true unit of capacity. A laptop or a 2-core CI
+  # runner cannot spare that next to the cluster's own components, so here
+  # every pod reserves only a little. Limits stay as they are.
+  - target:
+      kind: Deployment
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 25m
+  - target:
+      kind: StatefulSet
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 25m
+  # and fewer workers at most
+  - target:
+      kind: ScaledObject
+      name: simulation-worker
+    patch: |-
+      - op: replace
+        path: /spec/maxReplicaCount
+        value: 3

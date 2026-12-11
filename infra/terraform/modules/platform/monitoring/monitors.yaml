@@ -1,0 +1,35 @@
+# Where Prometheus finds figures the chart does not collect by itself.
+#
+# The proxies of the public entry count every request that comes in from
+# outside and time every answer. That gives the request rate, the response
+# times and the failures of the whole system without any change to the
+# services.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: public-entry
+spec:
+  namespaceSelector:
+    matchNames: [envoy-gateway-system]
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: proxy
+      app.kubernetes.io/managed-by: envoy-gateway
+  podMetricsEndpoints:
+    - port: metrics
+      path: /stats/prometheus
+---
+# KEDA reports the figure it scales the workers on: the number of unfinished
+# jobs it read from the database.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: keda
+spec:
+  namespaceSelector:
+    matchNames: [keda]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: keda-operator
+  endpoints:
+    - port: metrics

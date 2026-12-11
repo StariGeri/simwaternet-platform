@@ -1,0 +1,11 @@
+# How the system is reached from outside: one gateway with HTTPS, two hosts.
+#
+# A component rather than part of the base, because the host names and the
+# certificate issuer belong to the environment. An overlay includes it and
+# patches both in.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+resources:
+  - gateway.yaml
+  - network-policies.yaml

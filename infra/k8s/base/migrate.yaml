@@ -1,0 +1,48 @@
+# Applies the schema changes of this release to both databases with dbmate,
+# then ends. It waits for the databases itself, and it is safe to run again:
+# every change is recorded and applied once (see infra/migrations/migrate.sh).
+#
+# A Job cannot be changed once created, so the deploy script removes the
+# previous one before applying a release.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+spec:
+  backoffLimit: 4
+  template:
+    metadata:
+      labels:
+        app: migrate
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: simiem/migrate
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: POSTGRES_PASSWORD
+            - name: DATABASE_URL
+              value: postgresql://postgres:$(POSTGRES_PASSWORD)@postgres:5432/simiem?sslmode=disable
+            - name: TIMESCALE_URL
+              value: postgresql://postgres:$(POSTGRES_PASSWORD)@timescaledb:5432/timeseries?sslmode=disable
+            - name: WAIT_SECONDS
+              value: "300"
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

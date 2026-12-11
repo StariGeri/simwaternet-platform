@@ -1,0 +1,6 @@
+00:37:20
+active|1|-00:00:00.000002|-00:00:00.000002
+idle|2|00:00:09.256711|00:00:01.264552
+idle in transaction|30|00:08:22.471032|00:00:16.703926
+simulation-598df664f-hdmdh Running 0 161m
+simulation-598df664f-x8lmd Running 0 160m

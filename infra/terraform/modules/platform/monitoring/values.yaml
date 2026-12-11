@@ -1,0 +1,87 @@
+# Settings for the kube-prometheus-stack chart (monitoring.tf installs it).
+#
+# The chart brings Prometheus (collects and stores the figures), Grafana (the
+# dashboards), Alertmanager (holds the alerts that fire), and the two exporters
+# every Kubernetes dashboard is built on: node-exporter (the machines) and
+# kube-state-metrics (the objects of the cluster). Everything here is sized
+# for one small cluster.
+fullnameOverride: monitoring
+
+# A managed cluster hides its control plane, so these cannot be scraped. Left
+# on, they would only produce alerts about targets that are "down".
+kubeControllerManager: {enabled: false}
+kubeScheduler: {enabled: false}
+kubeEtcd: {enabled: false}
+kubeProxy: {enabled: false}
+defaultRules:
+  rules:
+    etcd: false
+    kubeControllerManager: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    kubeProxy: false
+
+prometheus:
+  prometheusSpec:
+    # The load experiments change the system within seconds; the default of
+    # 30 seconds would smooth that away.
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    retention: 7d
+    retentionSize: 4GB
+    resources:
+      requests: {cpu: 200m, memory: 512Mi}
+      limits: {memory: 1536Mi}
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 5Gi
+    # Take every monitor and rule in the monitoring namespace, not only the
+    # chart's own: the ones for this system are applied next to the chart.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests: {cpu: 10m, memory: 64Mi}
+      limits: {memory: 128Mi}
+
+grafana:
+  # The password is random and lives in a secret Terraform creates once.
+  # Grafana has no public address: it is reached through a port-forward.
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  # Grafana is not small: with a token reservation it was starved on a busy
+  # node during a load test, stopped answering and kept half a core busy
+  # failing. It reserves what it needs to stay usable exactly then.
+  resources:
+    requests: {cpu: 250m, memory: 512Mi}
+    limits: {memory: 1Gi}
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+
+kube-state-metrics:
+  resources:
+    requests: {cpu: 10m, memory: 64Mi}
+    limits: {memory: 192Mi}
+
+prometheus-node-exporter:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 96Mi}
+
+prometheusOperator:
+  resources:
+    requests: {cpu: 20m, memory: 96Mi}
+    limits: {memory: 256Mi}

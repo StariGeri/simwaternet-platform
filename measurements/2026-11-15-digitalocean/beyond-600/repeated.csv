@@ -1,0 +1,5 @@
+run,runs,figure,median,lowest,highest
+fokozatos emelés 1200 kérés/s-ig,2,median_ms,85.28,49.56,120.99
+fokozatos emelés 1200 kérés/s-ig,2,p95_ms,7985.41,7552.24,8418.59
+fokozatos emelés 1200 kérés/s-ig,2,failed_percent,38.44,32.66,44.22
+fokozatos emelés 1200 kérés/s-ig,2,refused_percent,7.34,5.58,9.1

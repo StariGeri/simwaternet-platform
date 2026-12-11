@@ -1,0 +1,37 @@
+run,runs,figure,median,lowest,highest
+"fokozatos emelés 600 kérés/s-ig, november 14., korlát nélkül",3,median_ms,27.15,24.32,36.41
+"fokozatos emelés 600 kérés/s-ig, november 14., korlát nélkül",3,p95_ms,4414.87,305.08,9428.93
+"fokozatos emelés 600 kérés/s-ig, november 14., korlát nélkül",3,failed_percent,11.57,0.58,31.87
+"fokozatos emelés 600 kérés/s-ig, november 15., korlát nélkül",3,median_ms,26.17,22.52,28.39
+"fokozatos emelés 600 kérés/s-ig, november 15., korlát nélkül",3,p95_ms,10597.37,8672.16,14999.48
+"fokozatos emelés 600 kérés/s-ig, november 15., korlát nélkül",3,failed_percent,31.89,30.36,34.98
+"fokozatos emelés 600 kérés/s-ig, november 15., korlát nélkül",3,refused_percent,0,0,0
+"fokozatos emelés 600 kérés/s-ig, november 15., korláttal",3,median_ms,76.32,74.4,139.6
+"fokozatos emelés 600 kérés/s-ig, november 15., korláttal",3,p95_ms,1956.84,1313.28,6099.02
+"fokozatos emelés 600 kérés/s-ig, november 15., korláttal",3,failed_percent,10.63,5.17,11.33
+"fokozatos emelés 600 kérés/s-ig, november 15., korláttal",3,refused_percent,10.16,5.17,10.42
+"fokozatos emelés 600 kérés/s-ig, rögzített 2 replikával, november 14., korlát nélkül",3,median_ms,27.5,23.92,42.31
+"fokozatos emelés 600 kérés/s-ig, rögzített 2 replikával, november 14., korlát nélkül",3,p95_ms,10322.16,1081.12,15003.56
+"fokozatos emelés 600 kérés/s-ig, rögzített 2 replikával, november 14., korlát nélkül",3,failed_percent,35.85,18.75,36.31
+"fokozatos emelés 600 kérés/s-ig, rögzített 2 replikával, november 15., korlát nélkül",3,median_ms,25.01,24.88,37.29
+"fokozatos emelés 600 kérés/s-ig, rögzített 2 replikával, november 15., korlát nélkül",3,p95_ms,7833.65,5725.51,14998.34
+"fokozatos emelés 600 kérés/s-ig, rögzített 2 replikával, november 15., korlát nélkül",3,failed_percent,32.04,29.86,32.54
+"fokozatos emelés 600 kérés/s-ig, rögzített 2 replikával, november 15., korlát nélkül",3,refused_percent,0,0,0
+"fokozatos emelés 600 kérés/s-ig, rögzített 2 replikával, november 15., korláttal",3,median_ms,108.27,77.38,195.79
+"fokozatos emelés 600 kérés/s-ig, rögzített 2 replikával, november 15., korláttal",3,p95_ms,6243.11,2518.98,8074.5
+"fokozatos emelés 600 kérés/s-ig, rögzített 2 replikával, november 15., korláttal",3,failed_percent,11.4,8.24,12.87
+"fokozatos emelés 600 kérés/s-ig, rögzített 2 replikával, november 15., korláttal",3,refused_percent,8.24,7.72,9.37
+"hirtelen ugrás 600 kérés/s-ra, autoscalinggel, november 14., korlát nélkül",1,median_ms,53.76,53.76,53.76
+"hirtelen ugrás 600 kérés/s-ra, autoscalinggel, november 14., korlát nélkül",1,p95_ms,15000.64,15000.64,15000.64
+"hirtelen ugrás 600 kérés/s-ra, autoscalinggel, november 14., korlát nélkül",1,failed_percent,41.36,41.36,41.36
+"hirtelen ugrás 600 kérés/s-ra, autoscalinggel, november 15., korláttal",1,median_ms,125.54,125.54,125.54
+"hirtelen ugrás 600 kérés/s-ra, autoscalinggel, november 15., korláttal",1,p95_ms,5325.91,5325.91,5325.91
+"hirtelen ugrás 600 kérés/s-ra, autoscalinggel, november 15., korláttal",1,failed_percent,18.81,18.81,18.81
+"hirtelen ugrás 600 kérés/s-ra, autoscalinggel, november 15., korláttal",1,refused_percent,17.47,17.47,17.47
+"hirtelen ugrás 600 kérés/s-ra, rögzített 2 replikával, november 14., korlát nélkül",1,median_ms,52.16,52.16,52.16
+"hirtelen ugrás 600 kérés/s-ra, rögzített 2 replikával, november 14., korlát nélkül",1,p95_ms,9533.97,9533.97,9533.97
+"hirtelen ugrás 600 kérés/s-ra, rögzített 2 replikával, november 14., korlát nélkül",1,failed_percent,39.44,39.44,39.44
+"hirtelen ugrás 600 kérés/s-ra, rögzített 2 replikával, november 15., korláttal",1,median_ms,382.96,382.96,382.96
+"hirtelen ugrás 600 kérés/s-ra, rögzített 2 replikával, november 15., korláttal",1,p95_ms,12423.79,12423.79,12423.79
+"hirtelen ugrás 600 kérés/s-ra, rögzített 2 replikával, november 15., korláttal",1,failed_percent,19.78,19.78,19.78
+"hirtelen ugrás 600 kérés/s-ra, rögzített 2 replikával, november 15., korláttal",1,refused_percent,10.25,10.25,10.25

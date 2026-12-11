@@ -1,0 +1,13 @@
+run,runs,figure,median,lowest,highest
+"hirtelen ugrás 200 kérés/s-ra, rögzített 2 replikával",1,median_ms,23.04,23.04,23.04
+"hirtelen ugrás 200 kérés/s-ra, rögzített 2 replikával",1,p95_ms,115.58,115.58,115.58
+"hirtelen ugrás 200 kérés/s-ra, rögzített 2 replikával",1,failed_percent,0.05,0.05,0.05
+"hirtelen ugrás 200 kérés/s-ra, rögzített 2 replikával",1,refused_percent,0.05,0.05,0.05
+"hirtelen ugrás 200 kérés/s-ra, autoscalinggel",1,median_ms,20.85,20.85,20.85
+"hirtelen ugrás 200 kérés/s-ra, autoscalinggel",1,p95_ms,83.0,83.0,83.0
+"hirtelen ugrás 200 kérés/s-ra, autoscalinggel",1,failed_percent,0,0,0
+"hirtelen ugrás 200 kérés/s-ra, autoscalinggel",1,refused_percent,0,0,0
+fokozatos emelés 200 kérés/s-ig,1,median_ms,20.19,20.19,20.19
+fokozatos emelés 200 kérés/s-ig,1,p95_ms,76.07,76.07,76.07
+fokozatos emelés 200 kérés/s-ig,1,failed_percent,0,0,0
+fokozatos emelés 200 kérés/s-ig,1,refused_percent,0,0,0

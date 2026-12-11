@@ -1,0 +1,39 @@
+# On top of values.yaml, for a cluster of one machine (environment "local").
+#
+# What values.yaml reserves is meant for the cloud, where a busy node must not
+# starve Prometheus and Grafana. A local cluster, and the one CI creates, is a
+# single machine of two to four cores that also runs the control plane: there
+# the same reservations leave no room for the system itself, and its pods stay
+# "Pending". Nothing is measured on such a cluster, so the monitoring takes
+# what is free, like the system's own pods in the local overlay.
+prometheus:
+  prometheusSpec:
+    resources:
+      requests: {cpu: 10m, memory: 256Mi}
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          resources:
+            requests:
+              storage: 1Gi
+
+grafana:
+  resources:
+    requests: {cpu: 10m, memory: 128Mi}
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests: {cpu: 5m, memory: 32Mi}
+
+kube-state-metrics:
+  resources:
+    requests: {cpu: 5m, memory: 32Mi}
+
+prometheus-node-exporter:
+  resources:
+    requests: {cpu: 5m, memory: 16Mi}
+
+prometheusOperator:
+  resources:
+    requests: {cpu: 5m, memory: 64Mi}

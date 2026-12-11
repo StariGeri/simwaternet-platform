@@ -1,0 +1,117 @@
+# Simulation workers: take jobs from the queue and compute them. This is the
+# part of the system that is scaled out: every replica is one more job running
+# at the same time. Simulation jobs are taken before generation jobs.
+#
+# No replica count here: it follows the number of unfinished jobs (autoscaling.yaml).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: simulation-worker
+spec:
+  selector:
+    matchLabels:
+      app: simulation-worker
+  template:
+    metadata:
+      labels:
+        app: simulation-worker
+    spec:
+      # On SIGTERM a worker finishes the job it is running and then exits.
+      # This is how long a scale-down or a rollout waits for that.
+      terminationGracePeriodSeconds: 900
+      # The worker must not be process 1 of its container. Process 1 only
+      # receives the signals it has asked for, and for its first second a
+      # worker has not asked for SIGTERM yet. A worker told to stop in that
+      # second never heard it: it went on taking jobs and was killed when the
+      # 15 minutes above ran out. With the process namespace shared, process 1
+      # is the pod's own small parent process, and a SIGTERM that arrives
+      # before the worker is ready for it simply ends the worker.
+      shareProcessNamespace: true
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # A release never starts on a schema older than the one it needs:
+        # this waits until the migrate job of the same release has finished.
+        - name: wait-for-schema
+          image: simiem/migrate
+          args: ["wait"]
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: POSTGRES_PASSWORD
+            - name: DATABASE_URL
+              value: postgresql://postgres:$(POSTGRES_PASSWORD)@postgres:5432/simiem?sslmode=disable
+            - name: TIMESCALE_URL
+              value: postgresql://postgres:$(POSTGRES_PASSWORD)@timescaledb:5432/timeseries?sslmode=disable
+            - name: WAIT_SECONDS
+              value: "300"
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      containers:
+        - name: worker
+          image: simiem/simulation
+          # The three intervals decide how fast a job is picked up again after
+          # its worker was lost (a killed pod, a failed node), about two
+          # minutes in all:
+          #   --job-monitoring-interval  a running job reports in this often,
+          #                              and counts as lost 60s after it stops
+          #   --maintenance-interval     how often a worker looks for lost jobs
+          #   --worker-ttl               an idle worker wakes at least this
+          #                              often (minus 15s) to do that
+          # At the same rhythm the worker deletes the results of deleted
+          # simulations (--worker-class, see worker/maintenance.py).
+          command:
+            - rq
+            - worker
+            - simulation
+            - generation
+            - --url=$(REDIS_URL)
+            - --worker-class=worker.maintenance.SimulationWorker
+            - --job-monitoring-interval=15
+            - --maintenance-interval=30
+            - --worker-ttl=60
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: POSTGRES_PASSWORD
+            - name: DATABASE_URL
+              value: postgresql://postgres:$(POSTGRES_PASSWORD)@postgres:5432/simiem?sslmode=disable
+            - name: TIMESCALE_URL
+              value: postgresql://postgres:$(POSTGRES_PASSWORD)@timescaledb:5432/timeseries?sslmode=disable
+            - name: REDIS_URL
+              value: redis://redis:6379
+          resources:
+            # A worker computes on one core. Requesting a good part of one
+            # makes the number of workers a meaningful unit of capacity.
+            requests:
+              cpu: 500m
+              memory: 384Mi
+            limits:
+              cpu: "1"
+              memory: 768Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

@@ -1,0 +1,132 @@
+# The cloud cluster on DigitalOcean: the base, sized and hardened for real
+# traffic, reachable under its public names over HTTPS.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: simiem
+
+resources:
+  - ../../base
+  - issuers.yaml
+  - disruption-budgets.yaml
+
+components:
+  - ../../components/public-entry
+
+patches:
+  # The public names and their certificate. Both names must point at the
+  # address of the gateway's load balancer (make release-cloud prints it).
+  - target:
+      kind: Gateway
+      name: public
+    patch: |-
+      - op: replace
+        path: /metadata/annotations/cert-manager.io~1issuer
+        value: letsencrypt
+      - op: replace
+        path: /spec/listeners/1/hostname
+        value: app.example.org
+      - op: replace
+        path: /spec/listeners/2/hostname
+        value: api.example.org
+
+  # Never fewer than two copies of a request-serving service: one can be lost
+  # (a node failure, a node being replaced, a rollout) without an outage.
+  - target:
+      kind: HorizontalPodAutoscaler
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 2
+
+  # ... and the two copies should not sit on the same node.
+  - target:
+      kind: Deployment
+      labelSelector: tier=serving
+    patch: |-
+      - op: add
+        path: /spec/template/spec/topologySpreadConstraints
+        value:
+          - maxSkew: 1
+            topologyKey: kubernetes.io/hostname
+            whenUnsatisfiable: ScheduleAnyway
+            # the copies of the same service: "serving" pods that share this pod's app label
+            labelSelector:
+              matchLabels:
+                tier: serving
+            matchLabelKeys:
+              - app
+
+  # What a copy reserves is what a busy copy really uses (measured at 200
+  # requests per second, and for auth at 8 logins per second, which each cost
+  # a password hash). Two things follow from the reservation:
+  # - the autoscaler compares use with it, so a new copy is asked for when the
+  #   existing ones are at 70% of this figure
+  # - the scheduler places pods by it, so copies that reserve what they use
+  #   stop fitting when the nodes are full, and the cluster adds a node. With
+  #   a token reservation the copies always "fit", share the same CPUs, and
+  #   the cluster never grows for them.
+  - target: {kind: Deployment, name: gateway}
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 200m
+  - target: {kind: Deployment, name: city}
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 200m
+  - target: {kind: Deployment, name: simulation}
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 400m
+  - target: {kind: Deployment, name: auth}
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 500m
+  - target: {kind: Deployment, name: frontend}
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 100m
+
+  # Room for the results of the load experiments: a 30-day simulation of a
+  # mid-sized city stores about 60 MB, and the database keeps more in memory
+  # as it grows.
+  - target:
+      kind: StatefulSet
+      name: timescaledb
+    patch: |-
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+        value: 20Gi
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/memory
+        value: 2Gi
+
+  # Every request ends in PostgreSQL, and there is one of it: the services in
+  # front can be multiplied, the database cannot. It therefore reserves a
+  # whole core. On a node where everything wants CPU at once, CPU is shared
+  # out in proportion to what was reserved, so this is also what keeps the
+  # services (which reserve little and may use a lot) from starving it.
+  - target:
+      kind: StatefulSet
+      name: postgres
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: "1"
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: 512Mi
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/memory
+        value: 1Gi
+  - target:
+      kind: StatefulSet
+      name: timescaledb
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 250m

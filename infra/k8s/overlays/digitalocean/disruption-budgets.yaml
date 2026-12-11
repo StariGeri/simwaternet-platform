@@ -1,0 +1,53 @@
+# When the cluster empties a node (to remove it after a scale-in, or to
+# replace it during an upgrade), it may take down at most one copy of a
+# service at a time. Together with the minimum of two copies, a service
+# always keeps answering.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: gateway
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: gateway
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: auth
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: auth
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: city
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: city
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: simulation
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: simulation
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: frontend
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: frontend

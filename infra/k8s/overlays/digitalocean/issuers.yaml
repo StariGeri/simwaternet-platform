@@ -1,0 +1,25 @@
+# Where the certificate of the public entry comes from: Let's Encrypt.
+#
+# Let's Encrypt checks that we control a name by fetching a file from it over
+# HTTP. On a new environment that can only succeed once the DNS records point
+# at the gateway; until then cert-manager checks the names itself and waits,
+# without asking Let's Encrypt (which would count against its rate limits).
+#
+# No e-mail address: Let's Encrypt no longer sends expiry notices, and
+# cert-manager renews the certificate a month before it expires.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: letsencrypt
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-account-key
+    solvers:
+      - http01:
+          gatewayHTTPRoute:
+            parentRefs:
+              - name: public
+                namespace: simiem
+                kind: Gateway

@@ -1,0 +1,16 @@
+run,runs,figure,median,lowest,highest
+fokozatos emelés 600 kérés/s-ig,3,median_ms,27.15,24.32,36.41
+fokozatos emelés 600 kérés/s-ig,3,p95_ms,4414.87,305.08,9428.93
+fokozatos emelés 600 kérés/s-ig,3,failed_percent,11.57,0.58,31.87
+"fokozatos emelés 600 kérés/s-ig, rögzített 2 replikával",3,median_ms,27.5,23.92,42.31
+"fokozatos emelés 600 kérés/s-ig, rögzített 2 replikával",3,p95_ms,10322.16,1081.12,15003.56
+"fokozatos emelés 600 kérés/s-ig, rögzített 2 replikával",3,failed_percent,35.85,18.75,36.31
+"hirtelen ugrás 600 kérés/s-ra, autoscalinggel",1,median_ms,53.76,53.76,53.76
+"hirtelen ugrás 600 kérés/s-ra, autoscalinggel",1,p95_ms,15000.64,15000.64,15000.64
+"hirtelen ugrás 600 kérés/s-ra, autoscalinggel",1,failed_percent,41.36,41.36,41.36
+"hirtelen ugrás 600 kérés/s-ra, rögzített 2 replikával",1,median_ms,52.16,52.16,52.16
+"hirtelen ugrás 600 kérés/s-ra, rögzített 2 replikával",1,p95_ms,9533.97,9533.97,9533.97
+"hirtelen ugrás 600 kérés/s-ra, rögzített 2 replikával",1,failed_percent,39.44,39.44,39.44
+"fokozatos emelés 600 kérés/s-ig, health check a kérésektől függetlenül",1,median_ms,61.43,61.43,61.43
+"fokozatos emelés 600 kérés/s-ig, health check a kérésektől függetlenül",1,p95_ms,15004.86,15004.86,15004.86
+"fokozatos emelés 600 kérés/s-ig, health check a kérésektől függetlenül",1,failed_percent,28.07,28.07,28.07

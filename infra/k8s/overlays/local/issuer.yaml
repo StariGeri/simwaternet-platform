@@ -1,0 +1,7 @@
+# Certificates signed by nobody: fine for a cluster no browser has to trust.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: selfsigned
+spec:
+  selfSigned: {}

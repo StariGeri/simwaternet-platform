@@ -1,0 +1,9 @@
+context: do-fra1-simiem
+commit: 540bfa6
+NODE             CPU     MEMORY      VERSION
+default-3aw11j   1900m   3074900Ki   v1.36.5
+default-3aw1im   1900m   3074892Ki   v1.36.5
+default-3awgc6   1900m   3074900Ki   v1.36.5
+default-3aww0e   1900m   3074892Ki   v1.36.5
+load-3awiol      1900m   3074892Ki   v1.36.5
+    load generator on node: load-3awiol

@@ -1,0 +1,47 @@
+# The cloud deployment for a period with hardly any traffic, such as a
+# thesis being judged: `make release-cloud IDLE=true`. It keeps the system
+# whole and reachable, and lets the cluster shrink from 5 nodes to 3.
+#
+# Nodes are added for what pods reserve, not for what they use, and at rest
+# the services use next to nothing of what the cloud overlay reserves for 200
+# requests per second. So the services run as one copy each, and each copy
+# reserves half as much CPU:
+# - one copy: a service is briefly unavailable while its only pod is
+#   replaced (a node going away, a rollout of a crashed pod)
+# - a smaller reservation: the autoscalers still add copies at 70% of it, so
+#   under load they react earlier, and the cluster still adds nodes when the
+#   copies no longer fit
+#
+# A release without IDLE=true brings back the configuration the measurements
+# were made with.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+patches:
+  - target:
+      kind: HorizontalPodAutoscaler
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 1
+
+  - target: {kind: StatefulSet, name: postgres}
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 500m
+  - target: {kind: Deployment, name: auth}
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 250m
+  - target: {kind: Deployment, name: simulation}
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 200m
+  - target: {kind: Deployment, name: simulation-worker}
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 250m

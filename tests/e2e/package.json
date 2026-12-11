@@ -1,0 +1,13 @@
+{
+  "name": "simiem-e2e",
+  "private": true,
+  "description": "Browser tests of the whole system, through the deployed frontend",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0"
+  }
+}

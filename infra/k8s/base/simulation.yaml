@@ -1,0 +1,120 @@
+# Simulation API: accepts jobs, puts them on the queue, serves job status and
+# results. It does no computing itself, so a request returns immediately.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: simulation
+  labels:
+    tier: serving
+spec:
+  selector:
+    matchLabels:
+      app: simulation
+  template:
+    metadata:
+      labels:
+        app: simulation
+        tier: serving
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # A release never starts on a schema older than the one it needs:
+        # this waits until the migrate job of the same release has finished.
+        - name: wait-for-schema
+          image: simiem/migrate
+          args: ["wait"]
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: POSTGRES_PASSWORD
+            - name: DATABASE_URL
+              value: postgresql://postgres:$(POSTGRES_PASSWORD)@postgres:5432/simiem?sslmode=disable
+            - name: TIMESCALE_URL
+              value: postgresql://postgres:$(POSTGRES_PASSWORD)@timescaledb:5432/timeseries?sslmode=disable
+            - name: WAIT_SECONDS
+              value: "300"
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      containers:
+        - name: simulation
+          image: simiem/simulation
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: POSTGRES_PASSWORD
+            - name: DATABASE_URL
+              value: postgresql://postgres:$(POSTGRES_PASSWORD)@postgres:5432/simiem?sslmode=disable
+            - name: TIMESCALE_URL
+              value: postgresql://postgres:$(POSTGRES_PASSWORD)@timescaledb:5432/timeseries?sslmode=disable
+            - name: REDIS_URL
+              value: redis://redis:6379
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          # A pod that is being removed keeps receiving requests for a moment,
+          # until every proxy has dropped it. It waits that out before stopping.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          # time limits: see gateway.yaml
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            timeoutSeconds: 15
+            failureThreshold: 6
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: simulation
+spec:
+  selector:
+    app: simulation
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

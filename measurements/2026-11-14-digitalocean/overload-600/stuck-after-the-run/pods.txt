@@ -1,0 +1,16 @@
+NAME                                READY   STATUS      RESTARTS   AGE    IP              NODE             NOMINATED NODE   READINESS GATES
+auth-76c544479b-jnbps               1/1     Running     0          13h    10.115.1.49     default-3aer4c   <none>           <none>
+auth-76c544479b-zk89z               1/1     Running     0          13h    10.115.2.47     default-3aebs0   <none>           <none>
+city-94fdb8bf8-mbr8p                1/1     Running     0          13h    10.115.1.97     default-3aer4c   <none>           <none>
+city-94fdb8bf8-qghqm                1/1     Running     0          13h    10.115.2.39     default-3aebs0   <none>           <none>
+frontend-7fd45d75c6-nn6mz           1/1     Running     0          13h    10.115.1.36     default-3aer4c   <none>           <none>
+frontend-7fd45d75c6-t5lmf           1/1     Running     0          13h    10.115.2.55     default-3aebs0   <none>           <none>
+gateway-5cd75f7bc9-b7bgl            1/1     Running     0          13h    10.115.1.72     default-3aer4c   <none>           <none>
+gateway-5cd75f7bc9-v6kk8            1/1     Running     0          130m   10.115.17.145   default-3aagv4   <none>           <none>
+migrate-jc94f                       0/1     Completed   0          13h    10.115.1.32     default-3aer4c   <none>           <none>
+postgres-0                          1/1     Running     0          13h    10.115.3.71     default-3aeb4h   <none>           <none>
+redis-0                             1/1     Running     0          13h    10.115.1.120    default-3aer4c   <none>           <none>
+simulation-598df664f-hdmdh          1/1     Running     0          156m   10.115.16.67    default-3aablu   <none>           <none>
+simulation-598df664f-x8lmd          1/1     Running     0          156m   10.115.3.122    default-3aeb4h   <none>           <none>
+simulation-worker-fb7947b9c-nr4l6   1/1     Running     0          130m   10.115.16.102   default-3aablu   <none>           <none>
+timescaledb-0                       1/1     Running     0          13h    10.115.0.136    default-3aerra   <none>           <none>

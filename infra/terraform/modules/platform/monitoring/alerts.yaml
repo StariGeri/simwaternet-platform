@@ -1,0 +1,47 @@
+# Alerts for this system. They appear in Alertmanager and in Grafana; nothing
+# is sent anywhere, because no receiver is configured.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: simiem
+spec:
+  groups:
+    - name: simiem
+      rules:
+        - alert: SimiemContainerRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace="simiem"}[15m]) > 2
+          labels: {severity: warning}
+          annotations:
+            summary: "{{ $labels.pod }} restarted more than twice in 15 minutes"
+        - alert: SimiemAutoscalerAtItsMaximum
+          expr: |
+            kube_horizontalpodautoscaler_status_current_replicas{namespace="simiem"}
+              >= on (namespace, horizontalpodautoscaler)
+            kube_horizontalpodautoscaler_spec_max_replicas{namespace="simiem"}
+          for: 10m
+          labels: {severity: warning}
+          annotations:
+            summary: "{{ $labels.horizontalpodautoscaler }} has run at its largest size for 10 minutes: the load is at or beyond what it may scale to"
+        - alert: SimiemRequestsFailing
+          expr: |
+            sum(rate(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~"httproute/simiem/.*", envoy_response_code_class="5"}[5m]))
+              / sum(rate(envoy_cluster_upstream_rq_total{envoy_cluster_name=~"httproute/simiem/.*"}[5m])) > 0.05
+          for: 5m
+          labels: {severity: critical}
+          annotations:
+            summary: "more than 5% of the requests at the public entry have failed for 5 minutes"
+        - alert: SimiemDatabaseAtItsReservation
+          expr: |
+            sum(rate(container_cpu_usage_seconds_total{namespace="simiem", pod="postgres-0", container="postgres"}[5m]))
+              > 0.9 * sum(kube_pod_container_resource_requests{namespace="simiem", pod="postgres-0", container="postgres", resource="cpu"})
+          for: 10m
+          labels: {severity: warning}
+          annotations:
+            summary: "PostgreSQL has used more than 90% of the CPU it reserves for 10 minutes: it is the part that cannot be scaled out"
+        - alert: SimiemJobsNotProgressing
+          expr: |
+            max(keda_scaler_metrics_value{scaledObject="simulation-worker"}) > 0
+              and changes(max(keda_scaler_metrics_value{scaledObject="simulation-worker"})[45m:1m]) == 0
+          labels: {severity: warning}
+          annotations:
+            summary: "the number of unfinished jobs has not changed for 45 minutes: a job is stuck or no worker takes it"

@@ -1,0 +1,191 @@
+# Who may open a connection to whom.
+#
+# The services behind the gateway trust the X-User-* identity headers they
+# receive, because only the gateway sets them after verifying a token. That
+# trust only holds if nothing else can reach those services. These policies
+# make it so: by default no pod accepts connections, and each rule below opens
+# exactly one path of the architecture.
+#
+#   outside -> frontend, gateway        (opened by the overlay's ingress rule)
+#   frontend -> gateway
+#   gateway  -> auth, city, simulation
+#   city     -> simulation
+#   auth, city, simulation, worker, migrate -> postgres
+#   simulation, worker, migrate            -> timescaledb
+#   simulation, worker                     -> redis
+#   the autoscaler (KEDA)                  -> postgres, to count the unfinished jobs
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]
+---
+# The frontend's server calls the API through the gateway, like any other client.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: gateway-from-frontend
+spec:
+  podSelector:
+    matchLabels:
+      app: gateway
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: frontend
+      ports:
+        - port: 8080
+---
+# Only the gateway reaches the auth service.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: auth-from-gateway
+spec:
+  podSelector:
+    matchLabels:
+      app: auth
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: gateway
+      ports:
+        - port: 8080
+---
+# Only the gateway reaches the city service.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: city-from-gateway
+spec:
+  podSelector:
+    matchLabels:
+      app: city
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: gateway
+      ports:
+        - port: 8080
+---
+# The gateway routes to the simulation API, and the city service submits generation jobs to it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: simulation-from-gateway-and-city
+spec:
+  podSelector:
+    matchLabels:
+      app: simulation
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: gateway
+        - podSelector:
+            matchLabels:
+              app: city
+      ports:
+        - port: 8000
+---
+# PostgreSQL is reached by the services that own data in it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-from-its-clients
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: auth
+        - podSelector:
+            matchLabels:
+              app: city
+        - podSelector:
+            matchLabels:
+              app: simulation
+        - podSelector:
+            matchLabels:
+              app: simulation-worker
+        - podSelector:
+            matchLabels:
+              app: migrate
+      ports:
+        - port: 5432
+---
+# TimescaleDB is reached by the simulation side only.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: timescaledb-from-its-clients
+spec:
+  podSelector:
+    matchLabels:
+      app: timescaledb
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: simulation
+        - podSelector:
+            matchLabels:
+              app: simulation-worker
+        - podSelector:
+            matchLabels:
+              app: migrate
+      ports:
+        - port: 5432
+---
+# The queue is shared by the simulation API (producer) and the workers (consumers).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-from-its-clients
+spec:
+  podSelector:
+    matchLabels:
+      app: redis
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: simulation
+        - podSelector:
+            matchLabels:
+              app: simulation-worker
+      ports:
+        - port: 6379
+---
+# KEDA runs in its own namespace and counts the unfinished jobs in PostgreSQL.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-from-the-autoscaler
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: keda
+      ports:
+        - port: 5432
