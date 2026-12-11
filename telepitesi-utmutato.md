@@ -4,15 +4,17 @@ A rendszer három környezetben futtatható: lokálisan Docker Compose-zal, egy 
 
 ## 1. Lokális futtatás Docker Compose-zal
 
-Ez a legegyszerűbb mód a rendszer kipróbálására. Docker kell hozzá (Compose-zal), a kulcspár előállításához pedig `openssl`.
+Ez a legegyszerűbb és leggyorsabb mód a rendszer kipróbálására. Docker kell hozzá (Compose-zal), a kulcspár előállításához pedig `openssl`.
 
-Először egy JWT-kulcspárt kell létrehozni a `.env` fájlban (`JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`).
+Először a `.env.example` fájlt kell `.env` néven lemásolni, majd ebben létrehozni a JWT-kulcspárt (`JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`). Az alábbi parancsok elvégzik a másolást, és a két helykitöltő sort a generált kulcsokra cserélik. A .env fájl gitignore alatt van.
 
 ```bash
+cp .env.example .env
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out private.pem
 openssl rsa -in private.pem -pubout -out public.pem
 one_line() { awk 'BEGIN { ORS = "\\n" } { print }' "$1"; }
-{ echo "JWT_PRIVATE_KEY=\"$(one_line private.pem)\""; echo "JWT_PUBLIC_KEY=\"$(one_line public.pem)\""; } > .env
+grep -v '^JWT_' .env > .env.tmp && mv .env.tmp .env
+{ echo "JWT_PRIVATE_KEY=\"$(one_line private.pem)\""; echo "JWT_PUBLIC_KEY=\"$(one_line public.pem)\""; } >> .env
 rm private.pem public.pem
 ```
 
@@ -25,9 +27,9 @@ make down      # leállítás
 
 - frontend: http://localhost:3000
 - API gateway: http://localhost:8080
-- adminisztrátor: `admin@simiem.local` / `admin123`. Ez fejlesztői alapérték a `docker-compose.yml` fájlban, az `ADMIN_EMAIL` és az `ADMIN_PASSWORD` változóval felülírható.
+- adminisztrátor: `admin@simiem.local` / `admin123`. Ez alapértelmezett érték a `docker-compose.yml` fájlban, az `ADMIN_EMAIL` és az `ADMIN_PASSWORD` változóval felülírható.
 
-Az adatbázis sémáját az `infra/migrations/` adja. Minden induláskor lefut egy `migrate` szolgáltatás, amely alkalmazza a hiányzó migrációkat, így egy új és egy meglévő adatkötet is a jelenlegi sémára kerül. A gazdagépen használt portok a `FRONTEND_PORT`, `GATEWAY_PORT`, `POSTGRES_PORT`, `TIMESCALE_PORT` és `REDIS_PORT` változóval áthelyezhetők.
+Az adatbázis sémáját az `infra/migrations/` adja. Minden induláskor lefut egy `migrate` szolgáltatás, amely alkalmazza a hiányzó migrációkat, így egy új és egy meglévő adatkötet is a jelenlegi sémára kerül. A futtató gépen használt portok a `FRONTEND_PORT`, `GATEWAY_PORT`, `POSTGRES_PORT`, `TIMESCALE_PORT` és `REDIS_PORT` változóval módosíthatók.
 
 ## 2. Helyi Kubernetes-cluster (kind)
 
@@ -46,13 +48,13 @@ kubectl -n simiem port-forward svc/frontend 3000:3000
 kubectl -n simiem port-forward svc/gateway 8080:8080
 ```
 
-Az adminisztrátor helyi clusteren is `admin@simiem.local` / `admin123`.
+Az adminisztrátor bejelentkezési adatai helyi clusteren is `admin@simiem.local` / `admin123`.
 
 További lehetőségek:
 
 ```bash
 infra/k8s/verify.sh                   # a telepítés ellenőrzése a kubectl aktuális kontextusán
-make demo-local                       # demófiókok városokkal, megosztásokkal és szimulációkkal
+make demo-local                       # demófiókok létrehozása városokkal, megosztásokkal és szimulációkkal
 make infra-local MONITORING=true      # Prometheus és Grafana is települ
 kind delete cluster --name simiem     # a cluster törlése
 ```
@@ -94,4 +96,4 @@ make release-cloud IDLE=true     # kis forgalomra méretezett kiadás, kevesebb 
 make destroy-cloud               # a teljes felhős környezet törlése, az adatokkal együtt
 ```
 
-A felhős környezet óradíjas, a `make destroy-cloud` mindent eltávolít. A Terraform állapotfájlja (`infra/terraform/digitalocean/terraform.tfstate`) és a mellette létrejövő `kubeconfig` nincs gitben. Az állapotfájl tartalmazza a generált titkokat, ezért jelszóként kell kezelni.
+A felhős környezet óradíjas, a `make destroy-cloud` mindent eltávolít. A Terraform állapotfájlja (`infra/terraform/digitalocean/terraform.tfstate`) és a mellette létrejövő `kubeconfig` fájlokat nem követi a git. Az állapotfájl tartalmazza a generált titkokat, ezért biztonságos helyen kell tárolni.
