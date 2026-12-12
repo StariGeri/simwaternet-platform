@@ -40,6 +40,7 @@ make kind             # "simiem" nevű kind cluster ezen a gépen
 make infra-local      # Terraform: add-onok, namespace, secretek
 make release-local    # image-ek felépítése, betöltése a clusterbe, kihelyezés, várakozás
 ```
+Az első futás 15–30 percig is eltarthat, mert ekkor töltődnek le az add-onok, és ekkor épülnek fel az image-ek. Ha a `make release-local` a `migrate` jobra várva időtúllépéssel leáll, elég újra lefuttatni.
 
 A helyi clusternek nincs publikus címe, a rendszer port-forwarddal érhető el:
 
@@ -61,6 +62,8 @@ kind delete cluster --name simiem     # a cluster törlése
 
 Néhány helyi cluster (például az OrbStack) nem érvényesíti a hálózati szabályokat, ott az ellenőrzés így futtatható: `SKIP_ISOLATION=1 infra/k8s/verify.sh`. Más helyi clusterhez a kontextust kell megadni: `make infra-local release-local KUBE_CONTEXT=orbstack KIND_CLUSTER=`. A cluster törlése után az `infra/terraform/local/terraform.tfstate` fájlt is törölni kell.
 
+A telepítés ellenőrzéséhez (`infra/k8s/verify.sh`) és a demóadatokhoz (`make demo-local`) Python 3 is szükséges, a `verify.sh` böngészős tesztjeihez pedig Node.js és npm. A böngészős tesztek az első futáskor letöltik a Chromium böngészőt.
+
 ## 3. DigitalOcean
 
 A felhős környezet publikus HTTPS-bejáratot, több node-ot és automatikus skálázást kap, Prometheus és Grafana figyeli. Szükséges hozzá egy DigitalOcean-fiók, a [doctl](https://docs.digitalocean.com/reference/doctl/) parancssori eszköz, Terraform, `kubectl`, Docker és egy saját domain, amelyhez két hosztnév állítható be.
@@ -77,6 +80,8 @@ doctl auth init          # egyszer; a Terraform ugyanezt a bejelentkezést haszn
 make infra-cloud         # terraform apply: registry, cluster, add-onok, secretek
 make release-cloud       # image-ek felépítése és feltöltése, kihelyezés; a végén kiírja a publikus címet
 ```
+
+A `make infra-cloud` kiírja a tervezett változtatásokat, majd megáll, és megerősítésre vár: a **yes** beírása után folytatja. Ugyanígy megerősítést kér a `make destroy-cloud` is.
 
 A `make release-cloud` által kiírt címre kell irányítani a két hosztnév DNS-rekordját. Amint a nevek erre a címre mutatnak, a cert-manager magától tanúsítványt kér a Let's Encrypttől.
 
